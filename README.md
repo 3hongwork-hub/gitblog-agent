@@ -9,71 +9,79 @@
 
 ## 🔥 최신 생성 포스트 (Latest Content)
 
-### 📌 [Next.js 15 Server Actions와 Vercel AI SDK 4.0을 활용한 Generative UI 기반 실시간 스트리밍 대시보드 구축](_posts/2026-11-29-daily-ai-tech-update.md)
-- **작성일**: `2026-11-29`
-- **카테고리**: `AI, Fullstack` | **태그**: `Antigravity`
+### 📌 [Kubernetes Ray Cluster와 KEDA 기반 GPU 오토스케일링: 대규모 LLM 분산 학습 및 서빙을 위한 클라우드 네이티브 MLOps 실전 가이드](_posts/2026-12-01-daily-ai-tech-update.md)
+- **작성일**: `2026-12-01`
+- **카테고리**: `AI, Infrastructure` | **태그**: `Antigravity`
 
-> **핵심 요약**: 현대 웹 애플리케이션 개발 패러다임은 단순한 텍스트 기반의 챗봇 인터페이스를 넘어, 사용자의 의도와 데이터 구조에 맞춰 컴포넌트가 동적으로 렌더링되는 Generative UI(생성형 사용자 인터페이스) 시대로 진입했습니다. 과거에는 LLM이 반환하는 JSON 페이로드를 프론트엔드에서 일일이 파싱하여 정적 컴포넌트와 매핑해야 했지만, 이제는 Vercel...
+> **핵심 요약**: AI 모델의 규모가 기하급수적으로 커지고 프로덕션 환경에서의 트래픽 변동성이 극심해짐에 따라, 인프라 엔지니어와 MLOps 엔지니어에게는 고성능 GPU 자원을 얼마나 탄력적이고 효율적으로 관리하느냐가 핵심 과제로 자리 잡았습니다. 정적(Static)으로 할당된 GPU 클러스터는 유휴 시간 동안 막대한 비용을 발생시키고, 반대로 트래픽 폭주 시 대응하지...
 
 <details>
 <summary><b>📖 최신 포스트 본문 미리보기 (클릭하여 열기/접기)</b></summary>
 
-현대 웹 애플리케이션 개발 패러다임은 단순한 텍스트 기반의 챗봇 인터페이스를 넘어, 사용자의 의도와 데이터 구조에 맞춰 컴포넌트가 동적으로 렌더링되는 **Generative UI(생성형 사용자 인터페이스)** 시대로 진입했습니다. 과거에는 LLM이 반환하는 JSON 페이로드를 프론트엔드에서 일일이 파싱하여 정적 컴포넌트와 매핑해야 했지만, 이제는 Vercel AI SDK 4.0과 React Server Components(RSC), 그리고 Next.js 15 Server Actions의 강력한 스트리밍 생태계를 결합하여 UI 컴포넌트 자체를 서버에서 클라이언트 실시간으로 스트리밍할 수 있습니다.
+AI 모델의 규모가 기하급수적으로 커지고 프로덕션 환경에서의 트래픽 변동성이 극심해짐에 따라, 인프라 엔지니어와 MLOps 엔지니어에게는 고성능 GPU 자원을 얼마나 탄력적이고 효율적으로 관리하느냐가 핵심 과제로 자리 잡았습니다. 정적(Static)으로 할당된 GPU 클러스터는 유휴 시간 동안 막대한 비용을 발생시키고, 반대로 트래픽 폭주 시 대응하지 못하면 서비스 장애로 이어집니다.
 
-이번 포스트에서는 Next.js 15의 최신 서버 액션 아키텍처와 Vercel AI SDK의 `createStreamableUI`를 활용하여, 엔터프라이즈 데이터 분석 대시보드에서 실시간으로 차트와 위젯을 생성하고 렌더링하는 프로덕션급 Generative UI 파이프라인의 실전 구현 방법을 상세히 살펴보겠습니다.
-
----
-
-### 1. Next.js 15와 Vercel AI SDK 4.0 아키텍처 이해
-
-Vercel AI SDK 4.0은 단순히 텍스트 토큰을 스트리밍하는 것을 넘어, 서버 측에서 정의된 React 컴포넌트를 스트리밍 가능한 페이로드로 직렬화하여 클라이언트에 전달하는 혁신적인 구조를 제공합니다. 이를 지탱하는 핵심 기술은 다음과 같습니다.
-
-* **React Server Components (RSC) 스트리밍:** 서버에서 실행되는 컴포넌트의 결과물을 청크(Chunk) 단위로 나누어 클라이언트에 점진적으로(Progressive) 전달합니다.
-* **Tool Calling과 Generative UI의 융합:** LLM이 사용자의 프롬프트를 분석하여 적절한 툴(Tool)을 호출할 때, 백엔드 함수가 단순히 데이터만 리턴하는 것이 아니라 해당 데이터를 시각화할 React 컴포넌트를 리턴하도록 설계합니다.
-* **Next.js 15 Server Actions:** 클라이언트와 서버 간의 안전하고 타입이 보장되는 RPC(Remote Procedure Call) 통신을 제공하여, API 라우트를 별도로 구축하지 않고도 스트리밍 세션을 초기화할 수 있습니다.
-
-이 아키텍처를 통해 네트워크 대기 시간을 최소화하고, 사용자는 LLM의 응답과 동시에 실시간으로 렌더링되는 풍부한 인터랙티브 대시보드 위젯을 경험할 수 있습니다.
+이번 포스트에서는 **Kubernetes** 기반 위에 **Ray Cluster**와 **KEDA(Kubernetes Event-driven Autoscaling)**를 결합하여, 대규모 LLM(Large Language Model)의 분산 학습과 추론 워크로드를 완벽하게 커버할 수 있는 **클라우드 네이티브 GPU 오토스케일링 아키텍처**를 구축하는 방법을 실전 코드와 함께 상세히 다룹니다.
 
 ---
 
-### 2. 백엔드 서버 액션 및 스트리밍 위젯 파이프라인 구현
+### 1. 클라우드 네이티브 MLOps를 위한 아키텍처 설계: Ray와 KEDA의 시너지
 
-먼저 Next.js 15의 Server Action 환경에서 Vercel AI SDK를 사용하여 사용자의 자연어 요청을 분석하고, 그에 맞는 동적 UI 컴포넌트를 스트리밍하는 백엔드 로직을 작성합니다.
+기존의 쿠버네티스 기본 Horizontal Pod Autoscaler(HPA)는 CPU와 메모리 메트릭에 주로 의존하기 때문에, 복잡한 큐 기반 대기열이나 GPU 활용률(GPU Utilization), 메모리 파편화 등이 일어나는 AI 워크로드를 동적으로 제어하기에 한계가 명확합니다. 
 
-```typescript
-// app/actions.ts
-'use server';
+이를 해결하기 위해 본 아키텍처는 두 가지 핵심 엔진을 결합합니다.
 
-import { createStreamableUI } from 'ai/rsc';
-import { openai } from '@ai-sdk/openai';
-import { streamText } from 'ai';
-import { ReactNode } from 'react';
-import { SalesChartWidget } from '@/components/SalesChartWidget';
-import { MetricCardWidget } from '@/components/MetricCardWidget';
+* **Ray Cluster (KubeRay 오퍼레이터 기반):** 분산 머신러닝 학습 및 대규모 추론 작업을 위한 표준 프레임워크입니다. Head 노드와 다수의 Worker 노드로 구성되며, 작업의 부하에 따라 Ray 자체의 오토스케일러를 통해 파이프라인 내부의 워커를 유연하게 조절합니다.
+* **KEDA (Kubernetes Event-driven Autoscaling):** 외부 이벤트 소스(예: Prometheus 메트릭, Kafka 큐, Redis Stream 등)를 모니터링하여 쿠버네티스 디플로이먼트나 팟의 레플리카 수를 0(Scale-to-Zero)에서부터 수십 개까지 실시간으로 확장합니다.
 
-export interface Message {
-  role: 'user' | 'assistant';
-  content: string;
-  display?: ReactNode;
-}
+이 둘을 결합하면, 추론 요청이 없을 때는 GPU 노드 리소스를 최소화(또는 0으로) 유지하다가, 대규모 요청이 들어오는 순간 KEDA가 메트릭 기반으로 KubeRay 워커 파드를 스케일아웃하고, Ray 내부에서 태스크를 분산 처리하여 초저지연 응답을 보장할 수 있습니다.
 
-export async function submitUserMessage(prompt: string, history: Message[]) {
-  // 클라이언트로 실시간 스트리밍될 UI 컨테이너 생성
-  const uiStream = createStreamableUI();
+---
 
-  // 비동기 백그라운드에서 LLM 스트리밍 및 툴 매핑 실행
-  (async () => 
+### 2. KubeRay Custom Resource 정의 및 배포
 
-*(이하 생략 ... [전체 포스트 읽기](_posts/2026-11-29-daily-ai-tech-update.md))*
+먼저, 쿠버네티스 클러스터에 KubeRay 오퍼레이터가 설치되어 있다고 가정하고, 분산 LLM 추론 및 처리를 위한 RayCluster 커스텀 리소스(CR)를 정의합니다. 이 설정은 GPU 리소스 요청과 함께 노드 장애 시 복원력을 갖추도록 설계되었습니다.
+
+```yaml
+apiVersion: ray.io/v1
+kind: RayCluster
+metadata:
+  name: llm-ray-cluster
+  namespace: mltops-prod
+spec:
+  rayVersion: '2.42.0'
+  headGroupSpec:
+    rayStartParams:
+      dashboard-host: '0.0.0.0'
+    template:
+      spec:
+        containers:
+        - name: ray-head
+          image: rayproject/ray:2.42.0-py310
+          resources:
+            limits:
+              cpu: "8"
+              memory: 16Gi
+            requests:
+              cpu: "4"
+              memory: 8Gi
+          ports:
+          - containerPort: 6379
+            name: gcs
+          - containerPort: 8265
+            name: dashboard
+ 
+
+*(이하 생략 ... [전체 포스트 읽기](_posts/2026-12-01-daily-ai-tech-update.md))*
 
 </details>
 
 ---
 
-## 📝 전체 발행 포스트 목록 (총 86개)
+## 📝 전체 발행 포스트 목록 (총 87개)
 
 | 작성일 | 제목 | 주요 내용 요약 |
 | :--- | :--- | :--- |
+| 2026-12-01 | [Kubernetes Ray Cluster와 KEDA 기반 GPU 오토스케일링: 대규모 LLM 분산 학습 및 서빙을 위한 클라우드 네이티브 MLOps 실전 가이드](_posts/2026-12-01-daily-ai-tech-update.md) | AI 모델의 규모가 기하급수적으로 커지고 프로덕션 환경에서의 트래픽 변동성이 극심해짐에 따라, 인프라 엔지니어와 MLOps 엔지니어에게는 고성능 GPU 자원을 얼마나 탄력적이고 효율적으로 관리하느냐가 핵심 과제로 자리 잡았습니다. 정적(Static)으로 할당된 GPU 클러스터는 유휴 시간 동안 막대한 비용을 발생시키고, 반대로 트래픽 폭주 시 대응하지... |
 | 2026-11-29 | [Next.js 15 Server Actions와 Vercel AI SDK 4.0을 활용한 Generative UI 기반 실시간 스트리밍 대시보드 구축](_posts/2026-11-29-daily-ai-tech-update.md) | 현대 웹 애플리케이션 개발 패러다임은 단순한 텍스트 기반의 챗봇 인터페이스를 넘어, 사용자의 의도와 데이터 구조에 맞춰 컴포넌트가 동적으로 렌더링되는 Generative UI(생성형 사용자 인터페이스) 시대로 진입했습니다. 과거에는 LLM이 반환하는 JSON 페이로드를 프론트엔드에서 일일이 파싱하여 정적 컴포넌트와 매핑해야 했지만, 이제는 Vercel... |
 | 2026-11-28 | [LLM-as-a-Judge와 G-Eval을 활용한 프로덕션 LLM 평가 자동화 파이프라인: Golden Dataset 구축부터 신뢰도 보정까지](_posts/2026-11-28-daily-ai-tech-update.md) | 대규모 언어 모델(LLM) 기반의 애플리케이션이 엔터프라이즈의 핵심 업무 파이프라인에 통합되면서, 전통적인 머신러닝 평가 지표(BLEU, ROUGE, Exact Match 등)는 실무에서 한계를 드러내고 있습니다. 비정형 텍스트 생성의 유연성, 문맥적 타당성, 환각(Hallucination) 유무, 기업 내부 정책 준수 여부는 단순 토큰 일치율 지표로... |
 | 2026-11-26 | [OWASP Top 10 for LLM과 동적 런타임 가드레일을 활용한 프롬프트 인젝션 방어 아키텍처: 엔터프라이즈 AI 보안의 실전 구현](_posts/2026-11-26-daily-ai-tech-update.md) | 현대 엔터프라이즈 환경에서 생성형 AI와 LLM(대형 언어 모델)의 도입은 폭발적인 생산성 향상을 가져왔지만, 동시에 전통적인 소프트웨어 공학과는 전혀 다른 보안 위협 벡터들을 양산했습니다. 특히 사용자의 악의적인 입력이나 신뢰할 수 없는 외부 데이터(웹페이지, 이메일, 문서 등)가 모델의 제어 흐름을 탈취하는 프롬프트 인젝션(Prompt Inject... |
