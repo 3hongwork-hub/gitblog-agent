@@ -9,61 +9,52 @@
 
 ## 🔥 최신 생성 포스트 (Latest Content)
 
-### 📌 [SGLang과 RadixAttention 기반의 고성능 LLM 추론 서빙 아키텍처: 프리픽스 캐싱(Prefix Caching)을 통한 초고속 동시성 처리 실전 가이드](_posts/2026-12-07-daily-ai-tech-update.md)
-- **작성일**: `2026-12-07`
-- **카테고리**: `AI, Infrastructure` | **태그**: `Antigravity`
+### 📌 [ORPO와 Unsloth를 활용한 고효율 LLM 선호도 정렬(Alignment) 파이프라인: Reference Model 없는 단일 단계 사후 학습 가이드](_posts/2026-12-09-daily-ai-tech-update.md)
+- **작성일**: `2026-12-09`
+- **카테고리**: `AI, Post-Training` | **태그**: `Antigravity`
 
-> **핵심 요약**: 프로덕션 환경에서 대규모 언어 모델(LLM)을 서빙할 때 개발자들과 AI 인프라 엔지니어가 가장 먼저 직면하는 장벽은 바로 지연 시간(Latency)과 처리량(Throughput)의 트레이드오프입니다. 특히 복잡한 시스템 프롬프트, 수많은 페이지만큼 긴 문맥(Context), 그리고 멀티턴(Multi-turn) 대화 구조를 가진 에이전트 시스템에서는 ...
+> **핵심 요약**: 대규모 언어 모델(LLM)을 엔터프라이즈 환경에 배포하기 위한 사후 학습(Post-training) 과정은 일반적으로 지도 미세조정(SFT, Supervised Fine-Tuning)과 인간 피드백 기반 선호도 정렬(Preference Alignment)의 2단계 파이프라인을 거칩니다. PPO(Proximal Policy Optimization) 기반...
 
 <details>
 <summary><b>📖 최신 포스트 본문 미리보기 (클릭하여 열기/접기)</b></summary>
 
-프로덕션 환경에서 대규모 언어 모델(LLM)을 서빙할 때 개발자들과 AI 인프라 엔지니어가 가장 먼저 직면하는 장벽은 바로 **지연 시간(Latency)과 처리량(Throughput)**의 트레이드오프입니다. 특히 복잡한 시스템 프롬프트, 수많은 페이지만큼 긴 문맥(Context), 그리고 멀티턴(Multi-turn) 대화 구조를 가진 에이전트 시스템에서는 매 요청마다 중복되는 프리픽스 토큰(System Prompt & History)을 반복 연산하느라 GPU 클러스터의 자원이 낭비되기 쉽습니다.
+대규모 언어 모델(LLM)을 엔터프라이즈 환경에 배포하기 위한 사후 학습(Post-training) 과정은 일반적으로 지도 미세조정(SFT, Supervised Fine-Tuning)과 인간 피드백 기반 선호도 정렬(Preference Alignment)의 2단계 파이프라인을 거칩니다. PPO(Proximal Policy Optimization) 기반의 고전적 RLHF는 보상 모델(Reward Model)과 가치 모델(Value Model), 정책 모델(Policy Model), 참조 모델(Reference Model) 등 최소 4개의 모델 인스턴스를 GPU 메모리에 동시에 적재해야 하므로 천문학적인 인프라 비용과 극심한 학습 불안정성을 유발했습니다.
 
-기존의 vLLM이 제공하는 PagedAttention은 메모리 파편화를 획기적으로 줄여주었지만, 여러 요청 간에 공통으로 사용되는 프리픽스 영역의 KV 캐시를 효율적으로 공유하고 관리하는 데는 한계가 있었습니다. 이러한 문제를 근본적으로 해결하기 위해 등장한 것이 바로 **SGLang**과 그 핵심 알고리즘인 **RadixAttention**입니다. 
+이후 DPO(Direct Preference Optimization)가 등장하며 보상 모델 학습 단계를 생략하는 혁신을 가져왔지만, DPO 역시 확률 비율을 비교하기 위해 메모리에 고정된 '참조 모델(Reference Model)'을 유지해야 한다는 구조적 한계를 안고 있었습니다. 또한 SFT 단계에서 원하지 않는 응답(Unfavored responses)의 확률 분포까지 함께 상승하는 문제를 사후에 교정해야 하는 비효율이 존재했습니다.
 
-이번 포스트에서는 SGLang의 아키텍처적 특징과 RadixAttention이 동작하는 원리를 분석하고, 실제 프로덕션 환경에서 프리픽스 캐싱을 극대화하여 추론 성능을 수 배 이상 끌어올릴 수 있는 실전 서빙 파이프라인 구축 방법을 상세히 알아보겠습니다.
-
----
-
-### 1. SGLang과 RadixAttention의 핵심 아키텍처 이해
-
-SGLang은 대규모 언어 모델을 위한 고성능 익스큐션 런타임이자 프로그래밍 언어로, LLM 상호작용의 효율성을 극대화하기 위해 설계되었습니다. 그 중심에 있는 **RadixAttention**은 KV(Key-Value) 캐시를 **기수 트리(Radix Tree)** 자료구조로 관리하는 혁신적인 기법입니다.
-
-전통적인 트랜스포머 추론 서빙에서는 각 요청(Request)이 독립된 메모리 공간을 할당받아 KV 캐시를 적재합니다. 이로 인해 동일한 시스템 프롬프트나 공통 문서 컨텍스트를 공유하는 수백 개의 동시 요청이 들어오더라도, GPU 메모리(HBM)에는 중복된 토큰들의 연산 결과가 여러 번 저장되고 어텐션 메커니즘에서도 매번 다시 계산됩니다. 
-
-RadixAttention은 메모리 내에 전역  Radix Tree를 유지하여 이 문제를 해결합니다.
-- **노드 공유 (Node Sharing):** 공통된 프리픽스 토큰 시퀀스를 가진 요청들이 들어오면, 트리의 공통 경로를 따라 기존에 이미 연산되어 캐시된 KV 메모리 노드를 그대로 참조합니다.
-- **자동 메모리 관리 (LRU Eviction):** GPU 메모리가 한계에 도달하면 Least Recently Used (LRU) 정책에 따라 참조되지 않는 캐시 노드를 안전하게 해제(Eviction)하여 메모리 누수를 방지합니다.
-- **정확한 매칭 (Exact Prefix Matching):** 새로운 요청이 유입되면 트리를 탐색하여 가장 긴 공통 프리픽스(Longest Prefix Match)를 순식간에 찾아내고, 해당 지점 이후의 토큰에 대해서만 증분 연산(Incremental Computation)을 수행합니다.
-
-이러한 구조 덕분에 챗봇, RAG, 복잡한 에이전트 워크플로우와 같이 동일한 시스템 프롬프트와 컨텍스트가 반복 재사용되는 환경에서 SGLang은 기존 서빙 엔진 대비 최대 5배 이상의 처리량 향상을 보여줍니다.
+2024년 발표 이후 프로덕션 엔지니어링의 표준 기술로 자리 잡은 **ORPO(Odds Ratio Preference Optimization)**는 이러한 문제를 근본적으로 해결했습니다. 본 포스트에서는 ORPO의 핵심 수학적 메커니즘을 짚어보고, 메모리 최적화 프레임워크인 **Unsloth**와 Hugging Face **TRL(Transformer Reinforcement Learning)**을 결합하여 단일 단계(Single-stage)로 도메인 특화 모델을 선호도에 맞춰 정렬하는 엔드투엔드 파이프라인 구축법을 상세히 다룹니다.
 
 ---
 
-### 2. SGLang 서버 구축 및 Docker 기반 배포 파이프라인
+### 1. DPO의 병목을 넘어서: ORPO의 오즈비(Odds Ratio) 패널티 원리
 
-프로덕션 환경에서 SGLang을 안정적으로 구동하기 위해서는 최신 CUDA 드라이버와 플래시어텐션(FlashAttention)이 최적화된 환경이 필수적입니다. 아래는 Docker 컨테이너를 활용해 SGLang 서버를 빌드하고 구동하는 실전 설정 가이드입니다.
+DPO는 브래들리-테리(Bradley-Terry) 모델을 기반으로 손실 함수를 유도하여 보상 모델 없이도 선호 데이터셋($y_w$: chosen, $y_l$: rejected)을 통해 정책 모델을 최적화합니다. 그러나 DPO의 손실 함수는 다음과 같이 참조 모델($\pi_{ref}$)의 로그 확률을 필요로 합니다.
 
-먼저, SGLang 실행을 위한 도커 컴포즈(`docker-compose.yml`) 파일 설정 예시입니다. 여기서는 대표적인 오픈웨이트 모델인 `Llama-3.1-8B-Instruct`를 타겟으로 지정합니다.
+$$\mathcal{L}_{DPO}(\pi_\theta; \pi_{ref}) = -\mathbb{E}_{(x, y_w, y_l)}\left[\log \sigma \left(\beta \log \frac{\pi_\theta(y_w|x)}{\pi_{ref}(y_w|x)} - \beta \log \frac{\pi_\theta(y_l|x)}{\pi_{ref}(y_l|x)}\right)\right]$$
 
-```yaml
-version: '3.8'
+이로 인해 GPU VRAM에 기본 모델 가중치를 복제한 참조 모델을 상시 로드해야 하므로 메모리 오버헤드가 최소 1.5~2배 증가합니다. 또한 SFT를 거치지 않은 사전 학습(Pre-trained) 모델에 DPO를 곧바로 적용하면 언어 모델링(Cross-Entropy) 제약이 없어 텍스트 생성 능력 자체가 붕괴할 위험이 큽니다.
 
-services:
-  sglang-server:
-    image: lm
+반면 **ORPO**는 별도의 SFT 단계와 참조 모델 없이, 교차 엔트로피 손실($\mathcal{L}_{SFT}$)에 '오즈비 패널티(Odds Ratio Penalty)' 항($\mathcal{L}_{OR}$)을 직접 결합한 단일 목적 함수를 제안합니다.
 
-*(이하 생략 ... [전체 포스트 읽기](_posts/2026-12-07-daily-ai-tech-update.md))*
+$$\mathcal{L}_{ORPO} = \mathcal{L}_{SFT} + \lambda \cdot \mathcal{L}_{OR}$$
+
+$$\mathcal{L}_{OR} = -\log \sigma \left( \log \frac{\text{odds}_\theta(y_w|x)}{\text{odds}_\theta(y_l|x)} \right)$$
+
+여기서 확률 $P$에 대한 오즈(Odds)는 $\text{odds}(y|x) = \frac{P(y|x)}{1 - P(y|x)}$로 정의됩니다. 
+
+ORPO의 핵심 아이디어는
+
+*(이하 생략 ... [전체 포스트 읽기](_posts/2026-12-09-daily-ai-tech-update.md))*
 
 </details>
 
 ---
 
-## 📝 전체 발행 포스트 목록 (총 93개)
+## 📝 전체 발행 포스트 목록 (총 94개)
 
 | 작성일 | 제목 | 주요 내용 요약 |
 | :--- | :--- | :--- |
+| 2026-12-09 | [ORPO와 Unsloth를 활용한 고효율 LLM 선호도 정렬(Alignment) 파이프라인: Reference Model 없는 단일 단계 사후 학습 가이드](_posts/2026-12-09-daily-ai-tech-update.md) | 대규모 언어 모델(LLM)을 엔터프라이즈 환경에 배포하기 위한 사후 학습(Post-training) 과정은 일반적으로 지도 미세조정(SFT, Supervised Fine-Tuning)과 인간 피드백 기반 선호도 정렬(Preference Alignment)의 2단계 파이프라인을 거칩니다. PPO(Proximal Policy Optimization) 기반... |
 | 2026-12-07 | [SGLang과 RadixAttention 기반의 고성능 LLM 추론 서빙 아키텍처: 프리픽스 캐싱(Prefix Caching)을 통한 초고속 동시성 처리 실전 가이드](_posts/2026-12-07-daily-ai-tech-update.md) | 프로덕션 환경에서 대규모 언어 모델(LLM)을 서빙할 때 개발자들과 AI 인프라 엔지니어가 가장 먼저 직면하는 장벽은 바로 지연 시간(Latency)과 처리량(Throughput)의 트레이드오프입니다. 특히 복잡한 시스템 프롬프트, 수많은 페이지만큼 긴 문맥(Context), 그리고 멀티턴(Multi-turn) 대화 구조를 가진 에이전트 시스템에서는 ... |
 | 2026-12-06 | [DuckDB와 Apache Arrow 기반의 인프로세스(In-Process) Text-to-SQL 분석 에이전트 구축: 대규모 데이터 레이크 실시간 쿼리 파이프라인](_posts/2026-12-06-daily-ai-tech-update.md) | 엔터프라이즈 환경에서 자연어를 SQL 쿼리로 변환하여 비즈니스 인사이트를 도출하는 Text-to-SQL 에이전트는 이미 필수적인 분석 도구로 자리 잡았습니다. 그러나 기존의 클라우드 데이터 웨어하우스(Snowflake, BigQuery 등)나 전통적인 RDBMS에 직접 질의하는 아키텍처는 매 쿼리마다 발생하는 네트워크 레이턴시, 막대한 쿼리 비용, 그... |
 | 2026-12-05 | [LangGraph 기반의 계층형 멀티에이전트(Hierarchical Multi-Agent) 워크플로우 설계: 서브그래프와 Human-in-the-Loop를 활용한 복합 엔터프라이즈 태스크 자동화](_posts/2026-12-05-daily-ai-tech-update.md) | 복잡한 비즈니스 프로세스를 LLM 에이전트로 자동화하려는 시도가 늘어나면서, 단일 ReAct(Reasoning + Acting) 루프에 의존하는 방식의 구조적 한계가 명확해졌습니다. 단일 에이전트에 수십 개의 도구를 바인딩하고 장기 추론(Long-horizon reasoning)을 맡길 경우, 컨텍스트 윈도우가 급격히 오염(Context Poisoni... |
