@@ -9,56 +9,63 @@
 
 ## 🔥 최신 생성 포스트 (Latest Content)
 
-### 📌 [DSPy와 MIPROv2 기반의 선언적 프롬프트 프로그래밍: 파이프라인 자동 컴파일을 통한 LLM 인스트럭션과 Few-shot 최적화](_posts/2026-12-12-daily-ai-tech-update.md)
-- **작성일**: `2026-12-12`
-- **카테고리**: `AI, Software-Engineering` | **태그**: `Antigravity`
+### 📌 [Neo4j와 GraphRAG 패턴을 활용한 계층적 지식 그래프 하이브리드 검색 아키텍처 구축: 벡터 검색의 한계를 넘는 전역 추론 파이프라인](_posts/2026-12-13-daily-ai-tech-update.md)
+- **작성일**: `2026-12-13`
+- **카테고리**: `AI, DataEngineering` | **태그**: `Antigravity`
 
-> **핵심 요약**: 대규모 언어 모델(LLM)을 활용한 복합 파이프라인을 구축할 때 가장 소모적이고 유지보수를 어렵게 만드는 요소는 단연 '취약한 프롬프트 문자열 튜닝(Prompt Engineering)'입니다. 모델 가중치가 업데이트되거나, 기반 LLM을 Llama 3에서 Claude나 GPT 계열로 교체할 때마다 마크다운 템플릿, Few-shot 예제 포맷, 시스템 ...
+> **핵심 요약**: 현대 엔터프라이즈 환경에서 기존 벡터 유사도(Dense Vector Retrieval) 기반의 RAG(Retrieval-Augmented Generation) 시스템은 명확한 기술적 한계에 부딪히고 있습니다. "프로젝트 X의 3분기 API 변경 사항은 무엇인가?"와 같은 국소적 팩트 검색(Local Fact Retrieval)에는 뛰어난 성능을 보이지...
 
 <details>
 <summary><b>📖 최신 포스트 본문 미리보기 (클릭하여 열기/접기)</b></summary>
 
-대규모 언어 모델(LLM)을 활용한 복합 파이프라인을 구축할 때 가장 소모적이고 유지보수를 어렵게 만드는 요소는 단연 '취약한 프롬프트 문자열 튜닝(Prompt Engineering)'입니다. 모델 가중치가 업데이트되거나, 기반 LLM을 Llama 3에서 Claude나 GPT 계열로 교체할 때마다 마크다운 템플릿, Few-shot 예제 포맷, 시스템 인스트럭션을 일일이 수작업으로 재수정해야 하는 기술 부채는 엔터프라이즈 환경에서 매우 치명적입니다.
+현대 엔터프라이즈 환경에서 기존 벡터 유사도(Dense Vector Retrieval) 기반의 RAG(Retrieval-Augmented Generation) 시스템은 명확한 기술적 한계에 부딪히고 있습니다. "프로젝트 X의 3분기 API 변경 사항은 무엇인가?"와 같은 국소적 팩트 검색(Local Fact Retrieval)에는 뛰어난 성능을 보이지만, "우리 시스템 전체에서 발생한 장애들의 공통 원인은 무엇이며, 어떤 모듈들이 연쇄적으로 취약한가?"와 같은 **전역적 의미 종합(Global Sensemaking)** 및 **다단계 연결 추론(Multi-hop Reasoning)** 질의에서는 심각한 환각(Hallucination)과 컨텍스트 단편화 현상을 드러냅니다.
 
-이제 AI 소프트웨어 엔지니어링은 '수동 프롬프트 작성'에서 PyTorch와 유사한 형태의 **선언적 프롬프트 프로그래밍(Declarative Prompt Programming)** 패러다임으로 진화했습니다. 스탠퍼드 대학교에서 시작된 프레임워크인 **DSPy**는 프롬프트 문자열 조작을 모듈(Module)과 시그니처(Signature)로 추상화하고, 컴파일러(Teleprompter/Optimizer)를 통해 타깃 메트릭을 극대화하는 최적의 인스트럭션 및 데모(Few-shot)를 자동으로 합성합니다. 
+단순 청크 분할과 코사인 유사도 계산은 문서 내에 존재하는 엔티티 간의 계층적 관계, 인과 구조, 도메인 네트워크 토폴로지를 완전히 소실시키기 때문입니다. 이 문제를 근본적으로 해결하기 위해 2026년 프로덕션 RAG의 새로운 표준으로 자리 잡은 패러다임이 바로 **GraphRAG(Graph-based RAG)**입니다. 
 
-이번 글에서는 DSPy의 아키텍처 원리를 짚어보고, 최신 프롬프트 최적화 알고리즘인 **MIPROv2(Multi-prompt Instruction Proposal Optimizer v2)**를 활용해 멀티홉 추론 파이프라인을 자동 컴파일하는 실전 프로덕션 구현을 살펴보겠습니다.
-
----
-
-### 1. 프롬프트 템플릿의 종말: DSPy의 3대 핵심 추상화 계층
-
-DSPy는 전통적인 딥러닝 프레임워크가 레이어와 손실 함수, 옵티마이저를 분리한 구조를 그대로 LLM 파이프라인에 이식했습니다. 엔지니어는 더 이상 원시 문자열 템플릿을 다루지 않고 세 가지 핵심 계층을 조립합니다.
-
-1. **시그니처(Signatures)**: 함수 인터페이스와 유사하게 입력(Inputs)과 출력(Outputs) 필드의 스키마와 의미론적 역할을 정의합니다. 예를 들어 `question -> context, answer`와 같이 서술하면 모델 호출 시 필요한 필드 매핑이 내부적으로 추상화됩니다.
-2. **모듈(Modules)**: PyTorch의 `nn.Module`처럼 동작하며, `Predict`, `ChainOfThought`, `ReAct` 등 다양한 추론 전략을 캡슐화합니다. 모듈들은 중첩되어 복잡한 연산 그래프(Computation Graph)를 구성합니다.
-3. **옵티마이저(Teleprompters / Optimizers)**: 검증 데이터셋과 평가 지표(Metric)를 기반으로 파이프라인 내부 각 모듈의 **인스트럭션 텍스트**와 **Few-shot 예제 조합**을 자동으로 탐색 및 튜닝하는 컴파일러 역할을 수행합니다.
-
-이러한 분리를 통해 모델 백엔드를 교체하더라도 파이프라인 코드 자체는 한 줄도 바꿀 필요 없이, 컴파일러를 재실행(Re-compiling)하는 것만으로 최적의 성능을 도출할 수 있습니다.
+본 포스트에서는 비정형 문서 코퍼스로부터 엔티티 및 관계를 추출하여 지식 그래프를 구성하고, **Leiden 알고리즘 기반 계층적 커뮤니티 탐지(Hierarchical Community Detection)**와 상향식 요약(Bottom-up Summarization)을 결합하여, Neo4j 환경에서 국소 질의(Local Search)와 전역 질의(Global Search)를 완벽히 통합하는 차세대 하이브리드 RAG 파이프라인 구축 기법을 심층적으로 다룹니다.
 
 ---
 
-### 2. MIPROv2의 최적화 메커니즘: 베이지안 탐색과 인스트럭션 생성
+### 1. 비정형 코퍼스 기반 지식 그래프 모델링: 엔티티-관계 자동 추출 파이프라인
 
-초기의 텔레프롬프터(BootstrapFewShot 등)는 단순히 파이프라인 실행 중 성공한 트레이스(Trace)를 모아 Few-shot 예제로 주입하는 수준에 머물렀습니다. 반면 **MIPROv2**는 인스트럭션(시스템 프롬프트)과 데모(Few-shot 예제)를 동시에 공동 탐색(Joint Optimization)하는 고도화된 최적화 엔진입니다.
+GraphRAG 파이프라인의 첫 번째 단계는 텍스트 청크로부터 구조화된 지식 트리플(Subject-Predicate-Object)과 의미적 속성을 도출하는 지식 추출(Knowledge Extraction) 단계입니다. 
+
+단순 정규표현식이나 사전 기반 NER(개체명 인식)은 동음이의어 처리와 문맥 의존적 관계 식별에 취약하므로, 최신 프로덕션 아키텍처에서는 구조화된 스키마 출력(Structured Outputs / Tool Calling)을 강제하는 LLM 프롬프팅 파이프라인을 활용합니다.
 
 ```
-+-------------------------------------------------------------+
-|                      MIPROv2 Optimizer                      |
-|                                                             |
-|  1. Trace Generation  -->  2. Instruction Proposal (LLM)    |
-|         │                           │          
+[원문 텍스트 청크] 
+       │
+       ▼ (LLM 제약 디코딩: Pydantic Schema)
+[엔티티 식별 (Entities) & 관계 매핑 (Relationships)]
+       │
+       ▼ (Entity Resolution & 임베딩 유사도 결합)
+[엔티티 정규화 및 클러스터링]
+       │
+       ▼ (Graph Database 적재)
+[Neo4j 프로퍼티 그래프 (Property Graph)]
+```
 
-*(이하 생략 ... [전체 포스트 읽기](_posts/2026-12-12-daily-ai-tech-update.md))*
+지식 그래프를 생성할 때 주의할 점은 무분별한 노드 폭증을 방지하기 위한 **엔티티 해소(Entity Resolution / Deduplication)** 과정입니다. 예를 들어 "K8s", "Kubernetes", "쿠버네티스 클러스터"는 동일한 노드 ID로 통합되어야 하며, 이들의 상호작용 속성은 엣지(Edge)의 가중치와 발생 문맥(Contextual Provenance)으로 축적되어야 합니다. 엔티티 임베딩의 코사인 유사도와 Jaro-Winkler 문자열 거리 알고리즘을 융합한 이중 필터링을 통해 그래프의 노이즈를 제어합니다.
+
+---
+
+### 2. Leiden 알고리즘 기반 계층적 커뮤니티 분할과 상향식 요약(Summarization)
+
+그래프 구축만으로는 방대한 전체 데이터셋에 대한 총체적 질문에 답할 수 없습니다. 수천 개의 노드를 매번 프롬프트 컨텍스트에 담는 것은 토큰 비용과 컨텍스트 윈도우 한계상 불가능하기 때문입니다. GraphRAG 아키텍처의 핵심 돌파구는 **계층적 커뮤니티 탐지(Hierarchical Community Detection)** 기법입니다.
+
+1. **그래프 투영 및 가중치 계산**: 노드 간의 동시
+
+*(이하 생략 ... [전체 포스트 읽기](_posts/2026-12-13-daily-ai-tech-update.md))*
 
 </details>
 
 ---
 
-## 📝 전체 발행 포스트 목록 (총 96개)
+## 📝 전체 발행 포스트 목록 (총 97개)
 
 | 작성일 | 제목 | 주요 내용 요약 |
 | :--- | :--- | :--- |
+| 2026-12-13 | [Neo4j와 GraphRAG 패턴을 활용한 계층적 지식 그래프 하이브리드 검색 아키텍처 구축: 벡터 검색의 한계를 넘는 전역 추론 파이프라인](_posts/2026-12-13-daily-ai-tech-update.md) | 현대 엔터프라이즈 환경에서 기존 벡터 유사도(Dense Vector Retrieval) 기반의 RAG(Retrieval-Augmented Generation) 시스템은 명확한 기술적 한계에 부딪히고 있습니다. "프로젝트 X의 3분기 API 변경 사항은 무엇인가?"와 같은 국소적 팩트 검색(Local Fact Retrieval)에는 뛰어난 성능을 보이지... |
 | 2026-12-12 | [DSPy와 MIPROv2 기반의 선언적 프롬프트 프로그래밍: 파이프라인 자동 컴파일을 통한 LLM 인스트럭션과 Few-shot 최적화](_posts/2026-12-12-daily-ai-tech-update.md) | 대규모 언어 모델(LLM)을 활용한 복합 파이프라인을 구축할 때 가장 소모적이고 유지보수를 어렵게 만드는 요소는 단연 '취약한 프롬프트 문자열 튜닝(Prompt Engineering)'입니다. 모델 가중치가 업데이트되거나, 기반 LLM을 Llama 3에서 Claude나 GPT 계열로 교체할 때마다 마크다운 템플릿, Few-shot 예제 포맷, 시스템 ... |
 | 2026-12-11 | [Apple MLX와 WebGPU 기반 온디바이스 AI: 로컬 브라우저와 Apple Silicon에서의 초고속 하이브리드 추론 파이프라인 실전 구축](_posts/2026-12-11-daily-ai-tech-update.md) | 최근 생성형 AI와 대규모 언어 모델(LLM)의 발전은 클라우드 중심의 거대한 GPU 클러스터 인프라를 기반으로 가파르게 성장해 왔습니다. 하지만 프로덕션 환경에서 API 비용 절감, 데이터 프라이버시 규정 준수, 그리고 네트워크 지연 시간(Latency) 최소화에 대한 요구가 거세지면서 온디바이스(On-Device) AI 아키텍처는 이제 선택이 아닌... |
 | 2026-12-09 | [ORPO와 Unsloth를 활용한 고효율 LLM 선호도 정렬(Alignment) 파이프라인: Reference Model 없는 단일 단계 사후 학습 가이드](_posts/2026-12-09-daily-ai-tech-update.md) | 대규모 언어 모델(LLM)을 엔터프라이즈 환경에 배포하기 위한 사후 학습(Post-training) 과정은 일반적으로 지도 미세조정(SFT, Supervised Fine-Tuning)과 인간 피드백 기반 선호도 정렬(Preference Alignment)의 2단계 파이프라인을 거칩니다. PPO(Proximal Policy Optimization) 기반... |
