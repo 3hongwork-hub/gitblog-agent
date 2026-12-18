@@ -232,4 +232,14 @@ async def generate_rag_response(request: QueryRequest):
 
 ---
 
-### 4. 트레이스 데이터 분석 및 프로
+### 4. 트레이스 데이터 분석 및 프로덕션 운영 팁
+
+1. **토큰 비용 및 지연 시간 병목 추적**: 각 Span에 `gen_ai.usage.input_tokens`와 `gen_ai.usage.output_tokens`를 기록하면 어떤 검색 단계나 프롬프트에서 비용과 레이턴시가 급증하는지 즉시 대시보드로 파악할 수 있습니다.
+2. **평가(Eval) 루프 연동**: Arize Phoenix에 수집된 실제 프로덕션 트레이스를 주기적으로 샘플링하여 환각(Hallucination) 여부와 검색 정확도(Context Relevance)를 자동 채점하세요.
+3. **개인정보(PII) 마스킹**: 트레이스 어트리뷰트에 사용자 원본 입력이나 답변을 기록하기 전, 전화번호·이메일 등 민감 정보를 정규식이나 NER 필터로 마스킹하는 파이프라인을 반드시 선행해야 합니다.
+
+---
+
+### 5. 결론
+
+보이지 않는 시스템은 개선할 수 없습니다. **OpenTelemetry GenAI 표준과 Arize Phoenix 기반의 분산 트레이싱**을 도입하여 블랙박스 같던 LLM 파이프라인을 투명하게 관측하고, 데이터에 기반한 지속적 품질 개선 체계를 구축해 보시기 바랍니다.

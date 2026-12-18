@@ -60,6 +60,7 @@ config/
 ```
 
 **`config/config.yml` (가드레일 메인 설정)**
+{% raw %}
 ```yaml
 models:
   - type: main
@@ -83,6 +84,7 @@ prompts:
       입력: "{{ user_input }}"
       결과 (safe/unsafe):
 ```
+{% endraw %}
 
 **`config/actions.co` (Colang 대화 흐름 정의)**
 ```colang

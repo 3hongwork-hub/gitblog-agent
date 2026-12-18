@@ -81,6 +81,7 @@ GraphRAG 파이프라인의 첫 번째 단계는 텍스트 청크로부터 구�
 
 다음은 Python과 `neo4j` 공식 드라이버, 그리고 정형 출력을 활용하여 문서를 그래프로 변환하고 하이브리드 검색을 수행하는 엔드투엔드 파이프라인의 핵심 구현체입니다.
 
+{% raw %}
 ```python
 import os
 import json
@@ -186,4 +187,12 @@ class ProductionGraphRAG:
             result = session.run(query, entity_name=entity_name)
             subgraph_records = [record.data() for record in result]
             
-        return {"entity": entity_name
+        return {"entity": entity_name, "subgraph": subgraph_records}
+```
+{% endraw %}
+
+---
+
+### 4. 결론
+
+**Neo4j 지식 그래프와 벡터 검색을 결합한 GraphRAG 하이브리드 아키텍처**는 단순 의미 유사도 검색이 놓치는 엔티티 간의 다중 홉(Multi-hop) 관계와 전역적 맥락을 완벽하게 포착하여, 엔터프라이즈 RAG의 신뢰도와 추론 깊이를 한 차원 끌어올립니다.

@@ -60,6 +60,7 @@ my_guardrails_app/
 
 먼저 `config.yml` 파일에서 사용할 LLM 백엔드와 가드레일 흐름을 정의합니다.
 
+{% raw %}
 ```yaml
 # config.yml
 models:
@@ -84,6 +85,7 @@ prompts:
       사용자 입력: "{{ user_input }}"
       결과 (yes/no):
 ```
+{% endraw %}
 
 다음으로 `rails.co` 파일을 생성하여 구체적인 Colang 2.0 대화 규칙 및 가드 레일 액션을 정의합니다.
 

@@ -212,4 +212,22 @@ class InProcessDataAgent:
         return {
             "success": False,
             "error": "최대 재시도 횟수를 초과하여 올바른 SQL을 실행하지 못했습니다.",
-            "last_error
+            "last_error": current_error
+        }
+
+if __name__ == "__main__":
+    print("DuckDB + Apache Arrow Text-to-SQL 에이전트 초기화 완료")
+```
+
+---
+
+### 4. 실무 적용 시 보안 및 성능 가드레일
+
+1. **읽기 전용(Read-Only) 실행 보장**: 에이전트가 생성한 SQL이 `DROP`, `DELETE`, `COPY TO` 같은 부작용을 일으키지 않도록 DuckDB 커넥션을 `read_only=True`로 열거나 AST 파서로 `SELECT` 구문만 허용하세요.
+2. **결과 행(Row) 수 제한**: LLM 컨텍스트 창 초과와 메모리 급증을 막기 위해 모든 생성 쿼리에 자동으로 `LIMIT 100`을 강제하는 래퍼를 두는 것이 안전합니다.
+
+---
+
+### 5. 결론
+
+**DuckDB와 Apache Arrow 기반의 인프로세스 Text-to-SQL 에이전트**는 데이터 이동 비용을 없애고 즉각적인 분석 인사이트를 제공하는 차세대 데이터 파이프라인의 표준이 되고 있습니다.

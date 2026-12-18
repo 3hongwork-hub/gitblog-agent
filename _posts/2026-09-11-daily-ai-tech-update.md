@@ -42,6 +42,7 @@ LLM 심사위원은 생성된 패치와 원래 이슈의 요구사항을 입력�
 
 아래 코드는 SWE-bench 데이터셋을 활용해 에이전트의 패치를 실행하고, 동시에 LLM-as-a-Judge를 통해 코드 품질을 평가하는 통합 벤치마크 파이프라인의 핵심 구현 예시입니다.
 
+{% raw %}
 ```python
 import os
 import subprocess
@@ -156,6 +157,7 @@ if __name__ == "__main__":
         print(f" - LLM 심사위원 점수: {report.judge_score}/10")
         print(f" - 심사 피드백: {report.judge_feedback}")
 ```
+{% endraw %}
 
 ---
 

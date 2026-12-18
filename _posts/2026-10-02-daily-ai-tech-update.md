@@ -29,6 +29,7 @@ GraphRAG는 이 문제를 해결하기 위해 문서들로부터 **엔티티(Ent
 
 이제 실제로 비정형 텍스트로부터 엔티티와 관계를 추출하고, 이를 바탕으로 네트워크 그래프를 구축한 뒤 커뮤니티를 요약하는 엔터프라이즈급 파이프라인 코드를 구현해 보겠습니다. 이 예제에서는 경량화를 위해 표준 Python 라이브러리와 NetworkX, 그리고 LLM 클라이언트 인터페이스를 활용합니다.
 
+{% raw %}
 ```python
 import os
 import json
@@ -154,6 +155,7 @@ class GraphRAGBuilder:
             
         return community_summaries
 ```
+{% endraw %}
 
 ---
 

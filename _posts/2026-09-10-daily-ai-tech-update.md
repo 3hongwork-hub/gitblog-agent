@@ -111,6 +111,7 @@ if result:
 
 다음은 Neo4j 드라이버를 사용하여 추출된 지식 요소를 그래프로 적재하고, 하이브리드 검색을 수행하는 구조입니다.
 
+{% raw %}
 ```python
 from neo4j import GraphDatabase
 
@@ -171,6 +172,7 @@ class Neo4jGraphManager:
 # db_manager = Neo4jGraphManager("bolt://localhost:7687", ("neo4j", "password"))
 # db_manager.save_knowledge_graph(result)
 ```
+{% endraw %}
 
 이와 같은 구조를 통해 시스템은 단순 유사 문장 매칭을 넘어, "A 기술을 사용하는 팀이 연계된 다른 프로젝트는 무엇인가?"와 같은 다단계 관계 추론(Multi-hop Reasoning) 질의에 정확하게 대응할 수 있습니다.
 

@@ -210,4 +210,22 @@ if __name__ == "__main__":
     print(f"\n현재 그래프 정지 여부(Next Nodes): {state_snapshot.next}")
     print(f"인터럽트 페이로드: {state_snapshot.tasks[0].interrupts[0].value}\n")
     
-    print("=== [2단계]
+    print("=== [2단계] 관리자 승인 후 재개 ===")
+    from langgraph.types import Command
+    for event in graph.stream(Command(resume={"approved": True}), config, stream_mode="updates"):
+        for node_name, update in event.items():
+            print(f">> 재개 후 노드 [{node_name}] 실행 완료")
+```
+
+---
+
+### 4. 프로덕션 도입 시 핵심 권장 사항
+
+1. **서브그래프별 독립 상태 스키마 유지**: 상위 그래프와 하위 그래프가 공유할 키만 명확히 매핑하여 에이전트 간 상태 오염을 방지하세요.
+2. **영속 체크포인터 필수 사용**: 실제 운영 환경에서는 `MemorySaver` 대신 `PostgresSaver` 또는 `RedisSaver`를 연결해 서버 재시작 후에도 Human-in-the-loop 승인 대기 상태를 유지해야 합니다.
+
+---
+
+### 5. 결론
+
+**LangGraph의 계층형 서브그래프와 인터럽트 기반 승인 게이트**를 결합하면, 자율성과 안전성이라는 두 마리 토끼를 모두 잡은 엔터프라이즈 멀티에이전트 시스템을 구현할 수 있습니다.

@@ -38,8 +38,9 @@ def parse_post(filepath):
         if tg_match:
             tags = tg_match.group(1).strip()
     
-    # Extract clean excerpt from body
-    lines = body.split("\n")
+    # Extract clean excerpt from body (strip Liquid raw tags)
+    clean_body = re.sub(r'\{%-?\s*(?:end)?raw\s*-?%\}', '', body)
+    lines = clean_body.split("\n")
     excerpt_lines = []
     for line in lines:
         stripped = line.strip()
@@ -139,35 +140,78 @@ def update_readme():
     print(f"Successfully updated README.md with {len(posts)} post contents and summaries.")
 
 def discover_active_endpoints(api_key):
-    """Dynamically query Google API v1beta and v1 to list active model generateContent endpoints."""
-    discovered = []
+    """Dynamically query Google API v1beta and v1 to list and prioritize active text-generation endpoints."""
+    excluded_keywords = (
+        "embedding", "imagen", "veo", "tts", "audio", "robotics",
+        "computer-use", "deep-research", "aqa", "gemma", "learnlm", "bisect"
+    )
+    candidates = []
     for api_ver in ["v1beta", "v1"]:
         url = f"https://generativelanguage.googleapis.com/{api_ver}/models?key={api_key}"
         req = urllib.request.Request(url)
         try:
-            with urllib.request.urlopen(req) as response:
+            with urllib.request.urlopen(req, timeout=20) as response:
                 res_data = json.loads(response.read().decode("utf-8"))
                 for m in res_data.get("models", []):
                     methods = m.get("supportedGenerationMethods", [])
-                    if "generateContent" in methods:
-                        full_name = m.get("name", "")
-                        if full_name:
-                            ep = f"https://generativelanguage.googleapis.com/{api_ver}/{full_name}:generateContent"
-                            if ep not in discovered:
-                                discovered.append(ep)
+                    full_name = m.get("name", "")
+                    lower_name = full_name.lower()
+                    if "generateContent" not in methods or not full_name:
+                        continue
+                    if "gemini" not in lower_name or any(kw in lower_name for kw in excluded_keywords):
+                        continue
+                    ep = f"https://generativelanguage.googleapis.com/{api_ver}/{full_name}:generateContent"
+                    if ep not in candidates:
+                        candidates.append(ep)
         except Exception as e:
             print(f"Notice: Failed to query {api_ver} models list: {e}")
 
+    def endpoint_priority(ep):
+        lower = ep.lower()
+        ver_score = 0 if "/v1beta/" in lower else 1
+        if "gemini-2.5-flash" in lower and "lite" not in lower:
+            model_score = 0
+        elif "gemini-2.5-pro" in lower:
+            model_score = 1
+        elif "gemini-2.5-flash-lite" in lower:
+            model_score = 2
+        elif "gemini-3" in lower:
+            model_score = 3
+        elif "gemini-2.0-flash" in lower:
+            model_score = 4
+        else:
+            model_score = 5
+        return (model_score, ver_score, ep)
+
+    discovered = sorted(candidates, key=endpoint_priority)
     if discovered:
         print(f"Discovered {len(discovered)} active generateContent endpoints from Google API.")
     return discovered
 
+def escape_liquid_syntax(text):
+    """Wrap code blocks or inline text containing Jekyll Liquid braces ({{ or {%) in {% raw %} tags."""
+    def wrap_code_block(m):
+        block = m.group(0)
+        if ('{{' in block or '{%' in block) and '{% raw %}' not in block:
+            return '{% raw %}\n' + block + '\n{% endraw %}'
+        return block
+
+    result = re.sub(r'```[\s\S]*?```', wrap_code_block, text)
+    parts = re.split(r'(\{% raw %\}[\s\S]*?\{% endraw %\})', result)
+    for i in range(len(parts)):
+        if not parts[i].startswith('{% raw %}'):
+            parts[i] = re.sub(r'(\{\{.*?\}\})', r'{% raw %}\1{% endraw %}', parts[i])
+    return ''.join(parts)
+
 def is_valid_korean_article(text):
-    """Verify that generated text is a complete, full Korean article without thinking/outline artifacts."""
-    if not text or len(text.strip()) < 500:
+    """Verify that generated text is a complete, full Korean article without thinking/outline or truncation artifacts."""
+    if not text or len(text.strip()) < 800:
         return False
     
     if not text.startswith("---"):
+        return False
+
+    if text.count("```") % 2 != 0:
         return False
     
     forbidden_tokens = [
@@ -180,7 +224,11 @@ def is_valid_korean_article(text):
             return False
             
     korean_chars = re.findall(r'[가-힣]', text)
-    if len(korean_chars) < 200:
+    if len(korean_chars) < 250:
+        return False
+
+    stripped = text.strip()
+    if stripped[-1] not in '.!?)"\'`*~>-|' and not re.search(r'[다요죠음임함됨.]$', stripped):
         return False
         
     return True
@@ -213,7 +261,8 @@ def generate_blog_post():
 
     # Clean whitespace or surrounding quotes from secret value
     api_key = raw_api_key.strip().strip('"').strip("'")
-    today_str = datetime.datetime.now().strftime("%Y-%m-%d")
+    kst = datetime.timezone(datetime.timedelta(hours=9))
+    today_str = datetime.datetime.now(kst).strftime("%Y-%m-%d")
     recent_titles_str = get_recent_post_titles(15)
 
     system_instruction_text = (
@@ -289,7 +338,7 @@ tags: [주제에맞는태그1, 주제에맞는태그2, 주제에맞는태그3]
             }],
             "generationConfig": {
                 "temperature": 0.8,
-                "maxOutputTokens": 4096
+                "maxOutputTokens": 8192
             }
         }
 
@@ -301,9 +350,14 @@ tags: [주제에맞는태그1, 주제에맞는태그2, 주제에맞는태그3]
 
         for attempt in range(2):
             try:
-                with urllib.request.urlopen(req) as response:
+                with urllib.request.urlopen(req, timeout=60) as response:
                     res_data = json.loads(response.read().decode("utf-8"))
-                    raw_text = res_data["candidates"][0]["content"]["parts"][0]["text"]
+                    candidate = res_data["candidates"][0]
+                    finish_reason = candidate.get("finishReason", "STOP")
+                    if finish_reason not in ("STOP", "FINISH_REASON_UNSPECIFIED"):
+                        print(f"Output from {base_url} ended with finishReason={finish_reason}. Trying next model...")
+                        break
+                    raw_text = candidate["content"]["parts"][0]["text"]
                     
                     cleaned = raw_text.strip()
                     if cleaned.startswith("```markdown"):
@@ -319,11 +373,11 @@ tags: [주제에맞는태그1, 주제에맞는태그2, 주제에맞는태그3]
                         cleaned = cleaned[fm_pos:]
 
                     if is_valid_korean_article(cleaned):
-                        generated_text = cleaned
+                        generated_text = escape_liquid_syntax(cleaned)
                         print(f"Successfully generated full Korean article using endpoint: {base_url}")
                         break
                     else:
-                        print(f"Output from {base_url} contained outline/invalid text. Trying next model...")
+                        print(f"Output from {base_url} contained outline/invalid/truncated text. Trying next model...")
                         break
             except urllib.error.HTTPError as e:
                 err_body = ""

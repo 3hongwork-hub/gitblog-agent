@@ -170,6 +170,7 @@ if __name__ == "__main__":
 
 프롬프트가 수정되거나 기본 LLM 모델(예: 8B 소형 모델 교체 또는 파인튜닝 가중치 갱신)이 변경될 때, 사전에 정의한 신뢰도 임계값을 넘지 못하면 PR 머지를 차단합니다.
 
+{% raw %}
 ```yaml
 name: LLM Prompt & Pipeline Evaluation Gate
 
@@ -218,6 +219,7 @@ jobs:
           print("PASSED: Quality gate conditions satisfied.")
           '
 ```
+{% endraw %}
 
 ---
 
